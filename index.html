@@ -8,10 +8,9 @@
 :root{color-scheme:dark}
 html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:system-ui,sans-serif;color:#e9dfe4}
 canvas{position:fixed;inset:0;width:100%;height:100%}
-#t{position:fixed;left:16px;right:16px;bottom:200px;text-align:center;font-size:18px;opacity:0;transition:opacity 2s}
-pre{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));height:150px;margin:0;padding:12px;overflow:hidden;background:#141722e6;border-radius:12px;font:11px/1.6 ui-monospace,Menlo,monospace;color:#9fb4d8;display:flex;flex-direction:column;justify-content:flex-end;white-space:pre}
+#t{position:fixed;left:16px;right:16px;bottom:calc(40px + env(safe-area-inset-bottom));text-align:center;font-size:18px;opacity:0;transition:opacity 2s}
 </style>
-<canvas id="c"></canvas><div id="t"></div><pre id="code"></pre>
+<canvas id="c"></canvas><div id="t"></div>
 <script>
 // ===== МЕНЯЙТЕ ТЕКСТ ЗДЕСЬ =====
 const MESSAGE = "С наступающим, любимая. Ты делаешь мой год теплее 🤍";
@@ -21,49 +20,69 @@ window.Telegram?.WebApp?.ready();
 window.Telegram?.WebApp?.expand();
 const c=document.getElementById('c'),x=c.getContext('2d');
 let W,H;
-function size(){const d=Math.min(devicePixelRatio,2);W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
+function size(){const d=Math.min(devicePixelRatio,1.5);W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
 size();onresize=size;
 const R=Math.random,P=[];
-const heads=[[0,3,0],[-1.7,2,.5],[1.7,2.1,.3],[-.8,1.1,1.5],[1,1,1.4],[-.9,2.4,-1.4],[1,2.5,-1.2]];
+const heads=[[0,3.1,0],[-1.8,1.9,.4],[1.8,2,.2],[-.7,.9,1.5],[1,1.1,-1.4]];
 heads.forEach((h,n)=>{
-  for(let i=0;i<170;i++){const k=R();P.push({stem:1,h,k,j:[(R()-.5)*.12,(R()-.5)*.12,(R()-.5)*.12]})}
-  for(let p=0;p<6;p++)for(let i=0;i<85;i++){
-    const u=Math.sqrt(R()),v=R()*2-1;
-    P.push({h,a:p*Math.PI/3+n,u,v,col:u<.3?[255,205,150]:R()<.5?[255,190,210]:[250,240,245]})
+  for(let i=0;i<80;i++){const k=R();P.push({stem:1,h,k,j:[(R()-.5)*.08,(R()-.5)*.08,(R()-.5)*.08]})}
+  for(let p=0;p<6;p++)for(let i=0;i<80;i++){
+    const u=.08+R()*.92,kind=i%10;
+    // края лепестка, прожилка и заливка
+    const v=kind<4?(kind<2?-1:1):kind==4?0:R()*1.8-.9;
+    const col=kind<4?[255,238,245]:kind==4?[255,70,140]:u<.3?[255,215,120]:u<.65?[245,110,170]:[255,170,205];
+    P.push({h,a:p*Math.PI/3+n,u,v,col})
   }
+  for(let m=0;m<6;m++)for(let i=1;i<=9;i++)P.push({h,a:m*Math.PI/3+n+.5,u:i/9,v:0,st:1,col:i==9?[255,160,40]:[215,235,150]});
 });
-for(let i=0;i<220;i++)P.push({dust:[(R()-.5)*7,(R()-.5)*8,(R()-.5)*5],s:R()*9});
+for(const [side,y] of [[-1,-1.6],[1,-1],[-1,-.2],[1,-2.2]])for(let i=0;i<110;i++){
+  const u=R();P.push({leaf:1,side,y,u,v:i%3==0?(R()<.5?-1:1):R()*2-1})
+}
+for(let i=0;i<90;i++)P.push({dust:[(R()-.5)*7,(R()-.5)*8,(R()-.5)*5],s:R()*9});
 const ease=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};
 function pos(p,t){
   if(p.dust){const[a,b,d]=p.dust;return[a,((b+t*.25+p.s)%8)-4,d]}
+  if(p.leaf){const g=ease((t-.8)/2),u=p.u*g;return[p.side*u*1.5,p.y+u*1.3-u*u*.6+p.v*.22*Math.sin(Math.PI*p.u)*g,p.v*.12]}
   const[hx,hy,hz]=p.h,grow=ease(t/2.5);
   if(p.stem){const k=p.k*grow;return[hx*k*k+p.j[0],-3.4+(hy+3.4)*k+p.j[1],hz*k*k+p.j[2]]}
-  const open=.2+ease((t-2)/3.5)*1.25,L=.95*ease((t-1.5)/2);
-  const th=open*(.45+p.u*.95),r=L*p.u*Math.sin(th),y=L*p.u*Math.cos(th*.85);
-  const w=p.v*.22*Math.sin(Math.PI*Math.min(p.u,.96))*L;
+  const open=ease((t-2)/3.5),g=ease((t-1.5)/2);
   const ca=Math.cos(p.a),sa=Math.sin(p.a);
-  return[hx+ca*r-sa*w+hx*y*.25, hy+y, hz+sa*r+ca*w+hz*y*.25]
+  let r,y,w=0;
+  if(p.st){r=.55*p.u*g*(.3+open*.7);y=.75*p.u*g}
+  else{
+    const L=1.25*g,th=.25+open*(.3+p.u*1.3);
+    r=L*p.u*Math.sin(th);y=L*p.u*Math.cos(th*.8);
+    w=p.v*.3*Math.pow(Math.sin(Math.PI*p.u*.97),.8)*L;
+    y+=Math.abs(p.v)*.1*L; // лепесток чашечкой
+  }
+  const fx=ca*r-sa*w,fz=sa*r+ca*w;
+  // наклон цветка наружу и к зрителю
+  return[hx+fx+hx*y*.2, hy+y*.85-fz*.3, hz+fz+hz*y*.2+y*.25]
 }
-let start;
+const cache={};
+function glyph(ch,col){
+  const key=ch+col;if(cache[key])return cache[key];
+  const g=document.createElement('canvas');g.width=g.height=24;
+  const q=g.getContext('2d');q.font='bold 20px monospace';q.textAlign='center';q.textBaseline='middle';
+  q.fillStyle=`rgb(${col})`;q.fillText(ch,12,12);return cache[key]=g
+}
+let start,last=0;
 function frame(now){
-  start??=now;const t=(now-start)/1000,an=t*.45,cs=Math.cos(an),sn=Math.sin(an);
+  requestAnimationFrame(frame);if(now-last<30)return;last=now;start??=now;const t=(now-start)/1000,an=t*.45,cs=Math.cos(an),sn=Math.sin(an);
   x.fillStyle='#000';x.fillRect(0,0,W,H);
-  const S=Math.min(W/5.6,(H-260)/7.6),cy=(H-250)/2;
+  const S=Math.min(W/6.5,(H-130)/7.6),cy=(H-100)/2;
   x.textAlign='center';
   P.forEach((p,i)=>{
     const[a,y0,d]=pos(p,t),X=a*cs-d*sn,z0=a*sn+d*cs,b=y0*.85-z0*.5,Z=z0*.85+y0*.3,f=9/(9+Z);
-    const col=p.stem?[120,190,135]:p.dust?[200,200,215]:p.col;
-    x.fillStyle=`rgba(${col},${p.dust?.45:Math.max(.3,Math.min(1,.7-Z*.2))})`;
-    x.font=`bold ${(p.dust?7:7.5)*f}px monospace`;
-    x.fillText(LETTERS[i%LETTERS.length],W/2+X*S*f,cy-(b-.2)*S*f);
+    const col=p.leaf?(p.v*p.v==1?[165,225,150]:[70,150,95]):p.stem?[120,190,135]:p.dust?[200,200,215]:p.col;
+    x.globalAlpha=p.dust?.45:Math.max(.3,Math.min(1,.7-Z*.2));
+    const z=(p.dust?10:p.st?12:11.5)*f;
+    x.drawImage(glyph(LETTERS[i%LETTERS.length],col),W/2+X*S*f-z/2,cy-(b-.2)*S*f-z/2,z,z);
   });
-  requestAnimationFrame(frame);
+  x.globalAlpha=1;
 }
 requestAnimationFrame(frame);
 const msg=document.getElementById('t');msg.textContent=MESSAGE;
 setTimeout(()=>msg.style.opacity=1,5000);
-const lines=[...document.scripts[1].textContent.matchAll(/^.+$/gm)].map(m=>m[0]).filter(s=>s.length<60);
-let n=0;const out=document.getElementById('code');
-setInterval(()=>{out.textContent=Array.from({length:7},(_,i)=>lines[(n+i)%lines.length]).join('\n');n++},600);
 </script>
 </html>
